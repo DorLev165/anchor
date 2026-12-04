@@ -153,6 +153,7 @@
     transition:transform .12s;
   }
   .bigbtn:active{transform:scale(.98)}
+  .bigbtn small:empty{display:none}
   .bigbtn small{
     display:block;font-size:14px;font-weight:600;letter-spacing:.02em;
     opacity:.85;margin-top:8px;text-transform:none;
@@ -328,17 +329,17 @@ let beliefs  = store.get('anchor.beliefs', {});
 let LANG = meta.lang || ((navigator.language || '').toLowerCase().startsWith('he') ? 'he' : 'en');
 const HE = {
   /* chrome */
-  'Anchor':'Anchor', '← Back':'→ חזרה', 'Continue':'להמשיך', 'Done':'סיום', 'close':'סגירה', 'Okay':'אוקיי', 'English':'English',
+  'Anchor':'עוגן', '← Back':'→ חזרה', 'Continue':'להמשיך', 'Done':'סיום', 'close':'סגירה', 'Okay':'אוקיי', 'English':'English',
   'you':'לך',
 
   /* welcome */
   'For the moment anxiety starts to rise.':'לרגע שבו החרדה מתחילה לעלות.',
   'You won’t choose from a menu of exercises. You tell Anchor what’s happening — it picks the path, walks you through it, and learns what actually helps':
-    'לא צריך לבחור מתפריט של תרגילים. מספרים ל-Anchor מה קורה — והוא בוחר את המסלול, מלווה אותך בו, ולומד מה באמת עוזר',
+    'לא צריך לבחור מתפריט של תרגילים. מספרים לעוגן מה קורה — והוא בוחר את המסלול, מלווה אותך בו, ולומד מה באמת עוזר',
   'A quick, honest note:':'הערה קצרה וכנה:',
   'Anchor is a self-help tool — not a diagnosis and not a replacement for therapy. If you’re in crisis in the US, call or text':
-    'Anchor הוא כלי לעזרה עצמית — לא אבחון ולא תחליף לטיפול. במצב משבר בארה"ב, אפשר להתקשר או לשלוח הודעה ל-',
-  'Let’s make Anchor yours':'נתאים את Anchor לך',
+    'עוגן הוא כלי לעזרה עצמית — לא אבחון ולא תחליף לטיפול. במצב משבר בארה"ב, אפשר להתקשר או לשלוח הודעה ל-',
+  'Let’s make Anchor yours':'נתאים את עוגן לך',
   'Skip for now':'לדלג בינתיים',
 
   /* onboarding */
@@ -374,19 +375,19 @@ const HE = {
   'I’m ready':'אפשר להתחיל',
   'My starting point':'נקודת ההתחלה שלי',
   'No starting point yet — Anchor is working generically. Five quick questions make it yours.':
-    'עדיין אין נקודת התחלה — Anchor עובד באופן כללי. חמש שאלות קצרות יתאימו אותו לך.',
+    'עדיין אין נקודת התחלה — עוגן עובד באופן כללי. חמש שאלות קצרות יתאימו אותו לך.',
   'This is where Anchor started learning you. The rest it learns from what actually helps. Everything stays on this device.':
-    'כאן Anchor התחיל ללמוד אותך. את השאר הוא לומד ממה שבאמת עוזר. הכול נשאר על המכשיר הזה.',
+    'כאן עוגן התחיל ללמוד אותך. את השאר הוא לומד ממה שבאמת עוזר. הכול נשאר על המכשיר הזה.',
   'Update my answers':'לעדכן את התשובות שלי', 'Answer the questions':'לענות על השאלות',
   'Erase all my data':'למחוק את כל הנתונים שלי',
   'Erase everything?':'למחוק הכול?',
   'Your starting point, your path, and everything Anchor has learned about you — gone from this device. This can’t be undone.':
-    'נקודת ההתחלה, הדרך שלך, וכל מה ש-Anchor למד עליך — יימחקו מהמכשיר הזה. אי אפשר לבטל את זה.',
+    'נקודת ההתחלה, הדרך שלך, וכל מה שעוגן למד עליך — יימחקו מהמכשיר הזה. אי אפשר לבטל את זה.',
   'Yes, erase it all':'כן, למחוק הכול', 'Keep my data':'לשמור את הנתונים שלי',
 
   /* home */
   'Hey.':'היי.',
-  'MY ANXIETY IS RISING':'החרדה שלי עולה', 'a couple of taps, then we start':'כמה הקשות, ומתחילים',
+  'MY ANXIETY IS RISING':'החרדה שלי עולה', 'a couple of taps, then we start':''   /* dropped in Hebrew — didn't read right */,
   'JUST HELP ME NOW':'פשוט תעזור לי עכשיו', 'I’M IN A LOOP':'אני בלופ',
   'My path':'הדרך שלי', 'About & safety':'אודות ובטיחות',
 
@@ -684,9 +685,9 @@ const HE = {
   'That skill is yours now — with or without the app.':'המיומנות הזאת שלך עכשיו — עם האפליקציה או בלעדיה.',
 
   /* safety */
-  'Let’s pause here':'נעצור כאן', 'This sounds bigger than what Anchor is built for.':'זה נשמע גדול יותר ממה ש-Anchor בנוי בשבילו.',
+  'Let’s pause here':'נעצור כאן', 'This sounds bigger than what Anchor is built for.':'זה נשמע גדול יותר ממה שעוגן בנוי בשבילו.',
   'Anchor is a self-help tool — and right now you deserve real, human support. Please reach out:':
-    'Anchor הוא כלי לעזרה עצמית — ועכשיו מגיעה לך תמיכה אמיתית, אנושית. בבקשה לפנות:',
+    'עוגן הוא כלי לעזרה עצמית — ועכשיו מגיעה לך תמיכה אמיתית, אנושית. בבקשה לפנות:',
   'In the US:':'בארה"ב:', 'call or text':'להתקשר או לשלוח הודעה ל-',
   '— the Suicide & Crisis Lifeline. Free, 24/7, and they’re good at this.':'— קו החירום למניעת התאבדות ומשבר. חינם, 24/7, והם טובים בזה.',
   'In immediate danger?':'בסכנה מיידית?', 'Call':'להתקשר ל-', 'now.':'עכשיו.',
@@ -697,17 +698,17 @@ const HE = {
   /* history */
   'step ✓':'צעד ✓', 'step ±':'צעד ±', 'step —':'צעד —',
   'you did the thing anxiety was trying to stop. That’s the number that matters.':'עשית את הדבר שהחרדה ניסתה לעצור. זה המספר שחשוב.',
-  'Nothing here yet. Next time anxiety rises, open Anchor — each time teaches it what helps':'עדיין אין כאן כלום. בפעם הבאה שהחרדה עולה, לפתוח את Anchor — כל פעם מלמדת אותו מה עוזר',
+  'Nothing here yet. Next time anxiety rises, open Anchor — each time teaches it what helps':'עדיין אין כאן כלום. בפעם הבאה שהחרדה עולה, לפתוח את עוגן — כל פעם מלמדת אותו מה עוזר',
   'A few more times and I’ll know which path works best for you, where.':'עוד כמה פעמים ואדע איזה מסלול עובד הכי טוב בשבילך, ואיפה.',
   'Your path will show up here.':'הדרך שלך תופיע כאן.',
 
   /* about */
-  'About Anchor':'על Anchor',
+  'About Anchor':'על עוגן',
   'Anchor is a real-time companion for the moment anxiety starts to rise. You tell it what’s happening; it recognizes the anxiety with you, picks the right path — the fear, the loop, what’s in your control, or one step past avoidance — and always lands on one small real-world action. Then it learns whether you took it.':
-    'Anchor הוא מלווה בזמן אמת לרגע שבו החרדה מתחילה לעלות. מספרים לו מה קורה; הוא מזהה את החרדה יחד איתך, בוחר את המסלול הנכון — הפחד, הלופ, מה שבשליטתך, או צעד אחד מעבר להימנעות — ותמיד מסיים בפעולה אחת קטנה בעולם האמיתי. ואז הוא לומד אם עשית אותה.',
+    'עוגן הוא מלווה בזמן אמת לרגע שבו החרדה מתחילה לעלות. מספרים לו מה קורה; הוא מזהה את החרדה יחד איתך, בוחר את המסלול הנכון — הפחד, הלופ, מה שבשליטתך, או צעד אחד מעבר להימנעות — ותמיד מסיים בפעולה אחת קטנה בעולם האמיתי. ואז הוא לומד אם עשית אותה.',
   'The goal isn’t to make anxiety disappear.':'המטרה היא לא להעלים את החרדה.',
   'The goal is to stop anxiety from choosing your next move.':'המטרה היא שהחרדה תפסיק לבחור את הצעד הבא שלך.',
-  'What Anchor is not:':'מה Anchor לא:',
+  'What Anchor is not:':'מה עוגן לא:',
   'it doesn’t diagnose anything and it isn’t a replacement for therapy or professional care.':'הוא לא מאבחן שום דבר והוא לא תחליף לטיפול או לליווי מקצועי.',
   'If you’re in crisis':'במצב משבר',
   'or having thoughts of hurting yourself: in the US, call or text':'או עם מחשבות על פגיעה עצמית: בארה"ב, להתקשר או לשלוח הודעה ל-',
@@ -732,7 +733,8 @@ function T(s){
   if(LANG !== 'he' || s == null) return s;
   const str = String(s), t = str.trim();
   if(!t || /^[\d\s\/:–—→.·±✓%+-]+$/.test(t)) return s;
-  const at = str.indexOf(t), lead = str.slice(0, at), trail = str.slice(at + t.length);
+  const at = str.indexOf(t), lead = str.slice(0, at);
+  let trail = str.slice(at + t.length);
   let out = HE[t];
   if(out == null){
     if(!HE_LC){ HE_LC = {}; Object.keys(HE).forEach(k => { HE_LC[k.toLowerCase()] = HE[k]; }); }
@@ -743,6 +745,7 @@ function T(s){
   }
   if(out == null && t.includes(' · ')) out = t.split(' · ').map(T).join(' · ');
   if(out == null){ HE_MISSES.add(t); return s; }
+  if(/[-־]$/.test(out)) trail = '';   /* Hebrew prefix like ל- attaches to what follows */
   return lead + out + trail;
 }
 function translateDom(root){
