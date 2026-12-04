@@ -294,6 +294,7 @@
   /* Hebrew / RTL — layout uses logical properties above; these are the few direction-specific bits */
   [dir=rtl] input[type=range]{background:linear-gradient(to left,var(--accent-soft),var(--accent))}
   [dir=rtl] .eyebrow,[dir=rtl] .col h3,[dir=rtl] .action-tag,[dir=rtl] .bigbtn,[dir=rtl] h1{letter-spacing:0}
+  [dir=rtl] .brand::before{display:none}
   .sess-delta,.sess-when{direction:ltr;unicode-bidi:isolate}
   .lang-row{display:flex;justify-content:flex-end;min-height:36px}
   .lang-row button{
@@ -386,7 +387,7 @@ const HE = {
   'Yes, erase it all':'כן, למחוק הכול', 'Keep my data':'לשמור את הנתונים שלי',
 
   /* home */
-  'Hey.':'היי.',
+  'Hey.':'היי',
   'MY ANXIETY IS RISING':'החרדה שלי עולה', 'a couple of taps, then we start':''   /* dropped in Hebrew — didn't read right */,
   'JUST HELP ME NOW':'פשוט תעזור לי עכשיו', 'I’M IN A LOOP':'אני בלופ',
   'My path':'הדרך שלי', 'About & safety':'אודות ובטיחות',
