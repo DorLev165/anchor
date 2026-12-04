@@ -91,12 +91,12 @@
   .topbar{display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:6px}
   .back{
     background:none;border:none;color:var(--ink-soft);font-family:var(--body);
-    font-size:16px;padding:10px 10px 10px 0;cursor:pointer;border-radius:10px;
+    font-size:16px;padding:10px;padding-inline-start:0;cursor:pointer;border-radius:10px;
   }
   .back:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
     outline:3px solid var(--accent);outline-offset:2px;
   }
-  .step-dots{display:flex;gap:6px;margin-left:auto}
+  .step-dots{display:flex;gap:6px;margin-inline-start:auto}
   .step-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
   .step-dots i.on{background:var(--accent)}
 
@@ -123,7 +123,7 @@
     background:var(--surface);border:1.5px solid var(--line);
     border-radius:999px;padding:12px 18px;cursor:pointer;
     transition:background .15s,border-color .15s,transform .1s;
-    text-align:left;
+    text-align:start;
   }
   .chip:active{transform:scale(.97)}
   .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
@@ -140,7 +140,7 @@
   .btn-ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--line)}
   .btn-quiet{background:none;color:var(--ink-soft);font-weight:600;font-size:16px;padding:12px}
   .btn[disabled]{opacity:.45;cursor:default}
-  .btn-list{text-align:left;font-weight:700;font-size:17px}
+  .btn-list{text-align:start;font-weight:700;font-size:17px}
   .btn-list small{display:block;font-family:var(--body);font-weight:400;font-size:13px;color:var(--ink-soft);margin-top:2px}
   .btn-primary.btn-list small,.btn-primary small{color:var(--accent-ink);opacity:.8}
 
@@ -263,7 +263,7 @@
     font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:.02em;
   }
   .brand::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;
-    background:var(--accent);margin-right:9px}
+    background:var(--accent);margin-inline-end:9px}
   .home-greet{color:var(--ink-soft);font-size:15px;margin-top:4px}
   .home-links{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:18px}
   .home-links button{
@@ -289,6 +289,17 @@
   .footer-note{color:var(--ink-soft);font-size:13px;text-align:center;margin-top:18px}
   .spacer{height:12px}
   .divider{border:none;border-top:1px solid var(--line);margin:18px 0}
+
+  /* Hebrew / RTL — layout uses logical properties above; these are the few direction-specific bits */
+  [dir=rtl] input[type=range]{background:linear-gradient(to left,var(--accent-soft),var(--accent))}
+  [dir=rtl] .eyebrow,[dir=rtl] .col h3,[dir=rtl] .action-tag,[dir=rtl] .bigbtn,[dir=rtl] h1{letter-spacing:0}
+  .sess-delta,.sess-when{direction:ltr;unicode-bidi:isolate}
+  .lang-row{display:flex;justify-content:flex-end;min-height:36px}
+  .lang-row button{
+    background:none;border:none;color:var(--ink-soft);font-family:var(--body);
+    font-size:14px;padding:8px 6px;cursor:pointer;text-decoration:underline;
+    text-decoration-color:var(--line);text-underline-offset:4px;border-radius:8px;
+  }
 </style>
 
 <div id="app"></div>
@@ -308,12 +319,455 @@ let meta     = store.get('anchor.meta', {});
 let pending  = store.get('anchor.pending', null);
 let beliefs  = store.get('anchor.beliefs', {});
 
+/* ============ language ============
+   English is the source of truth (her exact wording, below). Hebrew is a dictionary keyed by
+   the English string; every rendered screen is translated text-node by text-node in go(), so
+   the engine, the stored sessions and the step ladders all keep working on the English text.
+   A string with no entry simply shows in English — nothing breaks. The Hebrew copy is a draft
+   for the product owner's review. */
+let LANG = meta.lang || ((navigator.language || '').toLowerCase().startsWith('he') ? 'he' : 'en');
+const HE = {
+  /* chrome */
+  'Anchor':'Anchor', '← Back':'→ חזרה', 'Continue':'להמשיך', 'Done':'סיום', 'close':'סגירה', 'Okay':'אוקיי', 'English':'English',
+  'you':'לך',
+
+  /* welcome */
+  'For the moment anxiety starts to rise.':'לרגע שבו החרדה מתחילה לעלות.',
+  'You won’t choose from a menu of exercises. You tell Anchor what’s happening — it picks the path, walks you through it, and learns what actually helps':
+    'לא צריך לבחור מתפריט של תרגילים. מספרים ל-Anchor מה קורה — והוא בוחר את המסלול, מלווה אותך בו, ולומד מה באמת עוזר',
+  'A quick, honest note:':'הערה קצרה וכנה:',
+  'Anchor is a self-help tool — not a diagnosis and not a replacement for therapy. If you’re in crisis in the US, call or text':
+    'Anchor הוא כלי לעזרה עצמית — לא אבחון ולא תחליף לטיפול. במצב משבר בארה"ב, אפשר להתקשר או לשלוח הודעה ל-',
+  'Let’s make Anchor yours':'נתאים את Anchor לך',
+  'Skip for now':'לדלג בינתיים',
+
+  /* onboarding */
+  'A few quick questions':'כמה שאלות קצרות',
+  'How old are you?':'מה הגיל שלך?',
+  'Where does anxiety tend to show up for you?':'איפה החרדה נוטה להופיע אצלך?',
+  'Pick as many as you like.':'אפשר לבחור כמה שרוצים.',
+  'Social situations':'מצבים חברתיים', 'Tests / school':'מבחנים / לימודים',
+  'Presentations / performance':'הצגה מול קהל / הופעה', 'Dating / relationships':'דייטים / זוגיות',
+  'Work / interviews':'עבודה / ראיונות', 'Flying / travel':'טיסות / נסיעות', 'Being alone':'להיות לבד',
+  'Health / medical situations':'בריאות / מצבים רפואיים', 'Other':'אחר',
+  'When anxiety rises, what tends to take over?':'כשהחרדה עולה, מה בדרך כלל משתלט?',
+  'My body — heart racing, tightness, shaking…':'הגוף — דופק מהיר, לחץ בחזה, רעד…',
+  'My thoughts — what ifs, overthinking, replaying…':'המחשבות — "מה אם", חשיבת יתר, שחזור שוב ושוב…',
+  'The urge to escape — avoiding, leaving, cancelling…':'הדחף לברוח — הימנעות, עזיבה, ביטול…',
+  'My body':'הגוף', 'My thoughts':'המחשבות', 'The urge to escape':'הדחף לברוח', 'It depends':'תלוי',
+  'What do you tend to do when anxiety gets strong?':'מה בדרך כלל יוצא לך לעשות כשהחרדה מתחזקת?',
+  'Whatever’s true. No judging.':'מה שנכון. בלי שיפוטיות.',
+  'Avoid or leave':'להימנע או לעזוב', 'Overthink it':'לחשוב על זה יותר מדי',
+  'Check / ask for reassurance':'לבדוק / לבקש הרגעה', 'Distract myself':'להסיח את הדעת',
+  'Do it anyway':'לעשות את זה בכל זאת', 'I’m not sure':'לא ברור לי',
+  'What do you want anxiety to stop getting in the way of?':'ממה החרדה מונעת ממך — והיית רוצה שזה ייפסק?',
+  'Being around people':'להיות בין אנשים', 'Doing well at school / work':'להצליח בלימודים / בעבודה',
+  'Speaking up / performing':'לדבר מול אנשים / להופיע', 'Traveling':'לטוס ולנסוע',
+  'Doing things on my own':'לעשות דברים לבד', 'Trying new things':'לנסות דברים חדשים', 'Something else':'משהו אחר',
+
+  /* starting point / profile */
+  'Your starting point':'נקודת ההתחלה שלך', 'Here’s where we begin.':'מכאן מתחילים.',
+  'Age:':'גיל:', 'Anxiety shows up around:':'החרדה מופיעה סביב:', 'It tends to grab:':'היא נוטה להשתלט על:',
+  'You tend to:':'מה שיוצא לך לעשות:', 'You want it out of the way of:':'איפה היית רוצה שהיא תפסיק להפריע:',
+  'That’s enough for now.':'זה מספיק בינתיים.',
+  'We’ll learn the rest from what actually helps you.':'את השאר נלמד ממה שבאמת עוזר לך.',
+  'I’m ready':'אפשר להתחיל',
+  'My starting point':'נקודת ההתחלה שלי',
+  'No starting point yet — Anchor is working generically. Five quick questions make it yours.':
+    'עדיין אין נקודת התחלה — Anchor עובד באופן כללי. חמש שאלות קצרות יתאימו אותו לך.',
+  'This is where Anchor started learning you. The rest it learns from what actually helps. Everything stays on this device.':
+    'כאן Anchor התחיל ללמוד אותך. את השאר הוא לומד ממה שבאמת עוזר. הכול נשאר על המכשיר הזה.',
+  'Update my answers':'לעדכן את התשובות שלי', 'Answer the questions':'לענות על השאלות',
+  'Erase all my data':'למחוק את כל הנתונים שלי',
+  'Erase everything?':'למחוק הכול?',
+  'Your starting point, your path, and everything Anchor has learned about you — gone from this device. This can’t be undone.':
+    'נקודת ההתחלה, הדרך שלך, וכל מה ש-Anchor למד עליך — יימחקו מהמכשיר הזה. אי אפשר לבטל את זה.',
+  'Yes, erase it all':'כן, למחוק הכול', 'Keep my data':'לשמור את הנתונים שלי',
+
+  /* home */
+  'Hey.':'היי.',
+  'MY ANXIETY IS RISING':'החרדה שלי עולה', 'a couple of taps, then we start':'כמה הקשות, ומתחילים',
+  'JUST HELP ME NOW':'פשוט תעזור לי עכשיו', 'I’M IN A LOOP':'אני בלופ',
+  'My path':'הדרך שלי', 'About & safety':'אודות ובטיחות',
+
+  /* follow-up */
+  'Last time':'בפעם הקודמת', 'Did you do your one step?':'עשית את הצעד שלך?',
+  'Your step was:':'הצעד היה:', 'The step was:':'הצעד היה:',
+  'This matters more than the anxiety number.':'זה חשוב יותר מהמספר של החרדה.',
+  'I did it':'עשיתי', 'Not yet':'עדיין לא',
+  'That’s the win':'זה הניצחון',
+  'You did it — even with the anxiety there. That’s what counts.':'עשית את זה — גם כשהחרדה הייתה שם. זה מה שנחשב.',
+  'One more tap: how did it go?':'עוד הקשה אחת: איך זה הלך?',
+  'Easier than I expected':'קל יותר ממה שציפיתי', 'About what I expected':'בערך כמו שציפיתי',
+  'Harder than I expected':'קשה יותר ממה שציפיתי',
+  'No problem':'אין בעיה', 'Want to make the step smaller?':'להקטין את הצעד?',
+  '…or write a smaller version you could actually do':'…או לכתוב גרסה קטנה יותר שבאמת אפשר לעשות',
+  'This is my new step':'זה הצעד החדש שלי',
+  'Keep the original — ask me again later':'להשאיר את המקורי — לשאול אותי שוב אחר כך',
+  'Let it go for now':'לעזוב את זה בינתיים',
+  'Smaller counts.':'גם קטן נחשב.', 'That’s okay.':'זה בסדר.', 'Noted.':'רשום.',
+  'It happens to everyone. Next time we’ll pick a step anxiety can’t block.':'זה קורה לכולם. בפעם הבאה נבחר צעד שהחרדה לא תוכל לחסום.',
+  'I’ll check in with you about it later.':'אבדוק איתך על זה אחר כך.',
+
+  /* situation picker */
+  'Okay. I’m with you.':'אוקיי. אני כאן איתך.',
+  'What’s making you anxious right now?':'מה מעורר את החרדה עכשיו?',
+  'Social situation':'מצב חברתי', 'party, hangout, new people, school, group chat…':'מסיבה, בילוי, אנשים חדשים, בית ספר, קבוצת וואטסאפ…',
+  'Test / school':'מבחן / לימודים', 'exam, quiz, school pressure…':'מבחן, בוחן, לחץ בלימודים…',
+  'Presentation / performance':'הצגה מול קהל / הופעה', 'public speaking, audition, sports, stage…':'דיבור מול קהל, אודישן, ספורט, במה…',
+  'Dating / relationship':'דייטים / זוגיות', 'a date, a message, waiting for a reply, a breakup…':'דייט, הודעה, המתנה לתשובה, פרידה…',
+  'Date / meeting someone':'דייט / פגישה עם מישהו', 'Relationship / breakup':'זוגיות / פרידה',
+  'Work / interview':'עבודה / ראיון', 'interview, application, work stress…':'ראיון, מועמדות, לחץ בעבודה…',
+  'Flying / travel':'טיסה / נסיעה', 'flying, airports, being far from home…':'טיסה, שדה תעופה, להיות רחוק מהבית…',
+  'evening alone, empty house, on my own…':'ערב לבד, בית ריק, בכוחות עצמי…',
+  'Health / medical':'בריאות / רפואי', 'symptoms, appointments, waiting for results…':'תסמינים, תורים, המתנה לתוצאות…',
+  'Difficult conversation':'שיחה קשה', 'conflict, confrontation, saying a hard thing…':'עימות, קונפליקט, להגיד משהו קשה…',
+  'tell me in a few words':'כמה מילים מספיקות',
+  'I’m not sure — it came out of nowhere':'לא ברור לי — זה הגיע משום מקום', 'no clear reason. It’s just here':'בלי סיבה ברורה. זה פשוט כאן',
+  'What is this about right now?':'במה מדובר עכשיו?',
+  'A date / meeting someone':'דייט / פגישה עם מישהו', 'A relationship / message / breakup':'זוגיות / הודעה / פרידה',
+  'Tell me what’s happening — a few words is plenty.':'מה קורה? כמה מילים מספיקות.',
+  'e.g. she hasn’t answered me for three hours and I’m freaking out':'למשל: היא לא עונה לי כבר שלוש שעות ואני בלחץ מטורף',
+
+  /* intensity */
+  'How strong is it right now?':'כמה זה חזק עכשיו?', 'calm':'רגוע', 'overwhelming':'מציף',
+  'Anxiety level from 0 to 10':'רמת חרדה מ-0 עד 10',
+  'barely there':'בקושי מורגש', 'noticeable':'מורגש', 'strong':'חזק', 'really strong':'חזק מאוד',
+
+  /* recognize */
+  'First, name it':'קודם כול, לקרוא לזה בשם', 'Your anxiety is up right now.':'החרדה שלך עולה עכשיו.',
+  'That can affect what you feel in your body — and what your mind is telling you. It doesn’t mean something dangerous is happening. It means anxiety is loud.':
+    'זה יכול להשפיע על מה שמרגישים בגוף — ועל מה שהראש אומר. זה לא אומר שמשהו מסוכן קורה. זה אומר שהחרדה רועשת.',
+  'That can affect what you feel in your body — and what your mind is telling you. Anxiety can make sensations louder and harder to read. That doesn’t settle what any sensation means — it means anxiety is part of what you’re feeling right now.':
+    'זה יכול להשפיע על מה שמרגישים בגוף — ועל מה שהראש אומר. חרדה יכולה להגביר תחושות ולהקשות על הבנתן. זה לא קובע מה כל תחושה אומרת — זה אומר שהחרדה היא חלק ממה שמרגישים עכשיו.',
+  'One slow breath, if you want.':'נשימה אחת איטית, אם מתאים.', 'One slow breath together':'נשימה אחת איטית ביחד',
+  'In through your nose…':'שאיפה דרך האף…', 'Slowly out through your mouth…':'נשיפה איטית דרך הפה…', 'Good.':'יפה.',
+
+  /* identify / clarify */
+  'What’s happening most right now?':'מה קורה הכי הרבה עכשיו?',
+  'Last time here,':'בפעם הקודמת כאן,', 'helped you take your step.':'עזר לך לעשות את הצעד.',
+  'I’m afraid of what might happen':'יש לי פחד ממה שעלול לקרות',
+  'I keep thinking about it again and again':'זה חוזר לי בראש שוב ושוב',
+  'I’m stuck on something I can’t control':'נתקעתי על משהו שלא בשליטתי',
+  'I want to avoid it, leave, or cancel':'בא לי להימנע, לעזוב או לבטל',
+  'Okay — which is closest?':'אוקיי — מה הכי קרוב?',
+  'My body is going fast — heart, breath, shaking':'הגוף שלי דוהר — לב, נשימה, רעד',
+  'My head won’t slow down':'הראש שלי לא נרגע', 'I just feel stuck':'פשוט תחושה של תקיעות',
+  'It’s more about how I see myself':'זה יותר קשור לאיך שאני רואה את עצמי',
+  'Looking at the fear straight':'להסתכל על הפחד ישר', 'Spotting the loop':'זיהוי הלופ',
+  'Sorting what’s in your control':'מיון מה בשליטתך', 'Finding one step forward':'מציאת צעד אחד קדימה',
+  'Starting with your body':'להתחיל מהגוף', 'Body first, then one step':'קודם הגוף, אחר כך צעד אחד',
+  'Checking the story':'בדיקת הסיפור',
+  'Body first':'קודם הגוף', 'Look at it straight':'להסתכל ישר', 'Spot the loop':'לזהות את הלופ',
+  'In my control — or not':'בשליטתי — או לא', 'One step forward':'צעד אחד קדימה', 'One small step':'צעד אחד קטן',
+  'Check the story':'לבדוק את הסיפור',
+
+  /* body */
+  'Follow the circle.':'לעקוב אחרי העיגול.', 'Get comfortable…':'להתמקם בנוח…', 'Ready…':'עוד רגע…',
+  'Breathe in through your nose':'שאיפה דרך האף', 'Slowly out through your mouth':'נשיפה איטית דרך הפה',
+  'Well done.':'כל הכבוד.', 'One more round':'עוד סבב', 'I’m ready to continue':'אפשר להמשיך', 'Skip breathing':'לדלג על הנשימה',
+
+  /* fear */
+  'What are you afraid will happen?':'ממה יש לך פחד שיקרה?',
+  'Name it. That alone takes some of its power.':'לקרוא לזה בשם. זה לבד לוקח ממנו קצת כוח.',
+  '…or say it your way':'…או במילים שלך', 'Say it in your words':'במילים שלך',
+  'If that actually happened — what could you do next?':'אם זה באמת יקרה — מה אפשר לעשות אחר כך?',
+  'Not “it won’t happen.” If it did — how would you handle the next moment?':'לא "זה לא יקרה". אם זה כן קרה — איך מתמודדים עם הרגע הבא?',
+  'Ask for help':'לבקש עזרה', 'Take a break, then try again':'לקחת הפסקה ולנסות שוב',
+  'Apologize once and move on':'להתנצל פעם אחת ולהמשיך הלאה', 'Laugh it off':'לצחוק על זה',
+  'Talk to someone I trust':'לדבר עם מישהו קרוב', 'Try a different way':'לנסות דרך אחרת',
+  '…or your own way':'…או הדרך שלך',
+  'The part worth keeping':'החלק ששווה לשמור',
+  'Even if something I don’t want happens — I can handle what comes next.':'גם אם יקרה משהו שאני לא רוצה — אוכל להתמודד עם מה שיבוא.',
+  'I can’t control everything that happens. I can handle the next moment.':'לא הכול בשליטתי. עם הרגע הבא אפשר להתמודד.',
+  'That’s about me, not just today — check the story':'זה עליי, לא רק על היום — לבדוק את הסיפור',
+  /* fears — generic */
+  'Something bad will happen':'משהו רע יקרה', 'I won’t be able to handle it':'לא אצליח להתמודד עם זה',
+  'I’ll lose control':'אאבד שליטה', 'I don’t even know — it just feels bad':'לא ברור לי בכלל — זה פשוט מרגיש רע',
+  /* fears — social */
+  'I won’t know what to say':'לא אדע מה להגיד', 'I’ll be awkward':'זה יהיה מביך', 'They’ll judge me':'ישפטו אותי',
+  'I’ll be left out':'אשאר בחוץ', 'They’ll notice I’m anxious':'ישימו לב שאני בחרדה', 'I’ll say something stupid':'אגיד משהו טיפשי',
+  /* fears — test */
+  'I’ll fail':'אכשל', 'My mind will go blank':'יהיה לי בלאק-אאוט', 'I won’t finish in time':'לא אספיק לסיים בזמן',
+  'I won’t remember what I studied':'לא אזכור מה שלמדתי', 'I’ll panic during the test':'אכנס לפאניקה באמצע המבחן',
+  /* fears — performance */
+  'I’ll freeze':'אקפא', 'I’ll forget what I wanted to say':'אשכח מה רציתי להגיד', 'They’ll notice I’m nervous':'ישימו לב שאני בלחץ',
+  'I’ll make a mistake':'אעשה טעות', 'I’ll embarrass myself':'אביך את עצמי',
+  /* fears — date / relationship */
+  'They won’t like me':'לא אמצא חן בעיניהם', 'There’ll be an awkward silence':'תהיה שתיקה מביכה', 'I’ll be rejected':'ידחו אותי',
+  'They won’t reply':'לא יענו לי', 'They’re losing interest in me':'מאבדים בי עניין', 'They’ll leave me':'יעזבו אותי',
+  'I said or did something wrong':'אמרתי או עשיתי משהו לא בסדר', 'They’re upset with me':'כועסים עליי',
+  'The relationship is over':'הקשר נגמר', 'I won’t be able to handle the breakup or rejection':'לא אצליח להתמודד עם הפרידה או הדחייה',
+  /* fears — interview */
+  'I’ll look nervous':'ייראה שאני בלחץ', 'I’ll give a bad answer':'אתן תשובה גרועה', 'I won’t get the job':'לא אקבל את העבודה',
+  /* fears — flight */
+  'Something will happen to the plane':'משהו יקרה למטוס', 'Turbulence will scare me':'טלטלות יפחידו אותי',
+  'I’ll panic and won’t be able to leave':'אכנס לפאניקה ולא אוכל לצאת', 'I won’t be able to handle how I feel':'לא אצליח להתמודד עם ההרגשה',
+  /* fears — alone */
+  'Something bad will happen while I’m alone':'משהו רע יקרה כשאני לבד', 'I’ll panic and no one will be here':'אכנס לפאניקה ואף אחד לא יהיה כאן',
+  'A sound means someone or something is there':'רעש אומר שמישהו או משהו שם', 'I won’t be able to get help if I need it':'לא אוכל לקבל עזרה אם אצטרך',
+  /* fears — health */
+  'Something is seriously wrong with me':'משהו חמור לא בסדר אצלי', 'This feeling means something dangerous':'התחושה הזאת אומרת שמשהו מסוכן',
+  'The symptom will get worse':'התסמין יחמיר', 'A test will show something bad':'בדיקה תראה משהו רע',
+  'I won’t be able to cope if something is wrong':'לא אצליח להתמודד אם משהו לא בסדר',
+  /* fears — conflict */
+  'They’ll get angry':'הם יכעסו', 'I’ll upset them':'אפגע בהם', 'They’ll reject me':'ידחו אותי', 'The conversation will go badly':'השיחה תלך רע',
+
+  /* loop */
+  'Have you already thought about this — more than once?':'כבר חשבת על זה — יותר מפעם אחת?',
+  'Yes — again and again':'כן — שוב ושוב', 'A few times':'כמה פעמים', 'This is the first time':'זו הפעם הראשונה',
+  'Since the last time — has any':'מאז הפעם הקודמת — הגיע מידע', 'new':'חדש', 'information shown up?':'כלשהו?',
+  'No — same thought, another lap':'לא — אותה מחשבה, עוד סיבוב', 'Yes, something actually new':'כן, משהו באמת חדש',
+  'This is the anxiety loop — not a new problem to solve.':'זה הלופ של החרדה — לא בעיה חדשה לפתור.',
+  'You don’t have to push the thought out of your head. A thought can be there without deciding what you do next. Just notice it:':
+    'לא חייבים לדחוף את המחשבה החוצה מהראש. מחשבה יכולה להיות שם בלי להחליט מה הצעד הבא. פשוט לשים לב:',
+  'that’s the loop again.':'הנה הלופ שוב.', 'You’ve already done this lap.':'את הסיבוב הזה כבר עשית.',
+  'One small action instead':'במקום זה — פעולה אחת קטנה', 'Sort what’s in my control':'למיין מה בשליטתי',
+  'This one’s about me — check the story':'זה עליי — לבדוק את הסיפור', 'I’m okay now':'אני בסדר עכשיו',
+  'Then it deserves one honest look — not a loop.':'אז מגיע לזה מבט אחד כן — לא לופ.',
+  'Let’s look at it once, properly, and then decide what’s yours to do.':'נסתכל על זה פעם אחת, כמו שצריך, ואז נחליט מה שלך לעשות.',
+  'Look at it once':'להסתכל פעם אחת',
+
+  /* check the story */
+  'People don’t like me':'אנשים לא אוהבים אותי', 'I’m weird':'משהו בי מוזר', 'I’m not good enough':'אני לא מספיק',
+  'Everyone notices something wrong with me':'כולם שמים לב שמשהו לא בסדר אצלי', 'I always mess things up':'תמיד הכול מתקלקל בגללי',
+  'Which thought about yourself is loudest?':'איזו מחשבה על עצמך הכי רועשת?',
+  'The one that keeps showing up — not what happened, but what it says about you.':'זו שחוזרת כל הזמן — לא מה שקרה, אלא מה שזה אומר עליך.',
+  'You’ve checked this one before. Has anything new actually happened since?':'כבר בדקת את זו. קרה משהו חדש באמת מאז?',
+  'Is this thought based on something that happened right now — or could an old belief about yourself be shaping how you see it?':
+    'המחשבה הזאת מבוססת על משהו שקרה עכשיו — או שאולי אמונה ישנה על עצמך מעצבת את איך שזה נראה?',
+  'Let’s check it':'נבדוק את זה',
+  'What facts seem to support this thought?':'אילו עובדות נראות כתומכות במחשבה הזאת?',
+  'Things that actually happened — not what you assume they meant.':'דברים שבאמת קרו — לא מה שנדמה שהם אומרים.',
+  'e.g. nobody replied in the group chat today':'למשל: אף אחד לא ענה היום בקבוצה',
+  'And what facts don’t fit this thought?':'ואילו עובדות לא מסתדרות עם המחשבה הזאת?',
+  'Anything that happened that this thought doesn’t explain.':'כל דבר שקרה והמחשבה הזאת לא מסבירה.',
+  'e.g. two people asked me to come tonight':'למשל: שני אנשים הזמינו אותי הערב',
+  'No new information — not a new problem to solve.':'אין מידע חדש — אין בעיה חדשה לפתור.',
+  'You’ve already looked at this one. Checking it again is the loop asking for reassurance, not a new answer.':
+    'כבר הסתכלת על זה. לבדוק שוב זה הלופ שמבקש הרגעה, לא תשובה חדשה.',
+  'One small step instead':'במקום זה — צעד אחד קטן',
+  'A belief can feel true without being the whole picture.':'אמונה יכולה להרגיש נכונה בלי להיות התמונה המלאה.',
+  'Your mind is giving you one interpretation. The facts may tell a more complete story.':'הראש נותן פרשנות אחת. העובדות אולי מספרות סיפור שלם יותר.',
+
+  /* control */
+  'In my control':'בשליטתי', 'Not in my control':'לא בשליטתי', 'skip this one':'לדלג על זה',
+  'Take another look. You can control what you do — not what someone else thinks or does.':
+    'עוד מבט. מה שבשליטתך הוא מה שעושים — לא מה שמישהו אחר חושב או עושה.',
+  'Look again — this one actually is yours. It’s something you can do.':'עוד מבט — זה כן שלך. זה משהו שאפשר לעשות.',
+  'Here’s the split.':'הנה החלוקה.',
+  'Your energy goes to the left column. The right one isn’t yours to solve — if something happens there, you’ll deal with it then.':
+    'האנרגיה שלך הולכת לעמודה הימנית. השמאלית לא שלך לפתור — אם יקרה שם משהו, זה יטופל כשזה יקרה.',
+  /* control pools — generic */
+  'What I do next':'מה שאעשה עכשיו', 'My next small step':'הצעד הקטן הבא שלי',
+  'Where I put my attention right now':'לאן אני מפנה את תשומת הלב עכשיו', 'Asking for help if I need it':'לבקש עזרה אם אצטרך',
+  'The future':'העתיד', 'Other people’s reactions':'התגובות של אחרים', 'What already happened':'מה שכבר קרה', 'Every feeling in my body':'כל תחושה בגוף שלי',
+  /* control pools — social */
+  'Showing up':'להגיע', 'Saying hello':'להגיד שלום', 'Asking a question':'לשאול שאלה', 'Staying instead of immediately leaving':'להישאר במקום לעזוב מיד',
+  'What they think of me':'מה הם חושבים עליי', 'Whether everyone likes me':'אם כולם אוהבים אותי', 'What somebody says':'מה מישהו אומר',
+  'Awkward moments':'רגעים מביכים', 'Their reaction':'התגובה שלהם',
+  /* control pools — test */
+  'Starting':'להתחיל', 'Reading one question at a time':'לקרוא שאלה אחת בכל פעם', 'Moving on if I’m stuck':'להמשיך הלאה אם נתקעתי',
+  'Returning my attention to the test':'להחזיר את תשומת הלב למבחן',
+  'The exact questions':'השאלות עצמן', 'How hard it is':'כמה זה קשה', 'Other people’s performance':'איך אחרים מצליחים',
+  'The final grade right now':'הציון הסופי ברגע זה', 'Feeling completely calm':'תחושת רוגע מוחלט',
+  /* control pools — performance */
+  'Focusing on what I’m doing':'להתמקד במה שאני עושה', 'Continuing after a mistake':'להמשיך אחרי טעות',
+  'The audience’s reaction':'התגובה של הקהל', 'Whether someone notices I’m nervous':'אם מישהו שם לב שאני בלחץ', 'Perfection':'שלמות',
+  /* control pools — date */
+  'Asking a genuine question':'לשאול שאלה אמיתית', 'Listening':'להקשיב', 'Staying despite some awkwardness':'להישאר למרות קצת מבוכה',
+  'Whether they like me':'אם אמצא חן בעיניהם', 'The chemistry':'הכימיה', 'Their opinion':'הדעה שלהם', 'Awkward silence':'שתיקה מביכה',
+  'Whether there’s another date':'אם יהיה עוד דייט',
+  /* control pools — relationship */
+  'Whether I send a message':'אם אשלח הודעה', 'How I respond':'איך אגיב', 'Who I talk to':'עם מי אדבר', 'How I take care of myself':'איך אדאג לעצמי',
+  'Whether they reply':'אם יענו', 'What they think':'מה הם חושבים', 'Whether they miss me':'אם מתגעגעים אליי', 'Their decision':'ההחלטה שלהם',
+  'How the relationship turns out':'איך הקשר ייגמר',
+  /* control pools — interview */
+  'Taking a moment before answering':'לקחת רגע לפני התשובה', 'Answering as clearly as I can':'לענות הכי ברור שאפשר',
+  'The other candidates':'המועמדים האחרים', 'The interviewer’s final opinion':'הדעה הסופית של המראיין', 'Whether I get the job':'אם אקבל את העבודה',
+  /* control pools — flight */
+  'Going to the gate':'ללכת לשער', 'Boarding':'לעלות למטוס', 'Staying in my seat':'להישאר במושב',
+  'Following the crew’s instructions':'לפעול לפי הוראות הצוות', 'Where I place my attention':'לאן אפנה את תשומת הלב',
+  'Turbulence':'טלטלות', 'The weather':'מזג האוויר', 'The plane’s sounds':'הרעשים של המטוס', 'Exactly how the flight feels':'איך בדיוק הטיסה תרגיש',
+  /* control pools — alone */
+  'Staying where I am':'להישאר איפה שאני', 'Doing a normal activity':'לעשות פעילות רגילה', 'Choosing what I do next':'לבחור מה אעשה עכשיו',
+  'Checking a real concern once — not repeatedly':'לבדוק דאגה אמיתית פעם אחת — לא שוב ושוב',
+  'Every sound':'כל רעש', 'Every anxious thought':'כל מחשבה חרדתית', 'How quickly the anxiety fades':'כמה מהר החרדה תחלוף',
+  'Being 100% certain nothing could happen':'ודאות של 100% ששום דבר לא יכול לקרות',
+  /* control pools — health */
+  'Describing what I’m feeling clearly':'לתאר בבירור את התחושות שלי', 'Following medical advice I’ve already received':'לפעול לפי ייעוץ רפואי שכבר קיבלתי',
+  'Making an appropriate medical appointment if needed':'לקבוע תור רפואי מתאים אם צריך', 'Choosing whether to keep checking':'לבחור אם להמשיך לבדוק',
+  'Knowing with 100% certainty what every sensation means':'לדעת ב-100% מה כל תחושה אומרת', 'How quickly a sensation goes away':'כמה מהר תחושה חולפת',
+  'Every sensation my body produces':'כל תחושה שהגוף שלי מייצר', 'What a test result will be':'מה תהיה תוצאת הבדיקה',
+  'What might happen in the future':'מה עלול לקרות בעתיד',
+  /* control pools — conflict */
+  'What I say':'מה שאגיד', 'How I say it':'איך אגיד את זה', 'Being clear':'לדבר ברור', 'Setting an appropriate boundary':'להציב גבול מתאים',
+  'Whether they agree':'אם הם מסכימים', 'What they feel':'מה הם מרגישים', 'What they say':'מה הם אומרים',
+
+  /* avoid */
+  'If anxiety wasn’t making this decision for you — what would you want to do?':'אם החרדה לא הייתה מחליטה בשבילך — מה היית רוצה לעשות?',
+  'Not what’s easiest. What you’d actually want.':'לא מה שהכי קל. מה שבאמת היית רוצה.',
+  'I’m honestly not sure':'באמת לא ברור לי', '…or in your words':'…או במילים שלך',
+  'You don’t have to do the whole thing.':'לא חייבים לעשות את כל הדבר.',
+  'One small step in that direction is enough. Let’s pick it.':'צעד אחד קטן בכיוון הזה מספיק. נבחר אותו.',
+  'Pick my step':'לבחור את הצעד שלי',
+  'Do the thing anyway':'לעשות את זה בכל זאת', 'Go — and actually be there':'ללכת — ובאמת להיות שם', 'Take the test':'לגשת למבחן',
+  'Get up and do it':'לקום ולעשות את זה', 'Show up for the date':'להגיע לדייט', 'Say what I mean — once':'להגיד את מה שבאמת על ליבי — פעם אחת',
+  'Do the interview':'לעשות את הראיון', 'Take the flight':'לטוס', 'Stay — and be okay on my own':'להישאר — ולהיות בסדר לבד',
+  'Deal with it one step at a time':'להתמודד עם זה צעד אחר צעד', 'Have the conversation':'לקיים את השיחה',
+
+  /* action */
+  'What’s one small thing you can do now — that’s in your control?':'מה דבר אחד קטן שאפשר לעשות עכשיו — שבשליטתך?',
+  'The first one worked for you before.':'הראשון כבר עבד לך בעבר.', '…or your own':'…או משהו משלך', 'This one':'את זה',
+  /* steps — generic */
+  'Take one slow breath and stand up':'לקחת נשימה אחת איטית ולקום', 'Drink some water, slowly':'לשתות קצת מים, לאט',
+  'Step outside for two minutes':'לצאת החוצה לשתי דקות', 'Step outside for 1 minute':'לצאת החוצה לדקה אחת',
+  'Do the next small thing in front of you':'לעשות את הדבר הקטן הבא שמולך',
+  /* steps — social */
+  'Walk in':'להיכנס', 'Say hello to one person':'להגיד שלום לאדם אחד', 'Ask one question':'לשאול שאלה אחת',
+  'Stay another five minutes':'להישאר עוד חמש דקות', 'Stay another 2 minutes':'להישאר עוד 2 דקות', 'Stay one more minute':'להישאר עוד דקה אחת',
+  'Walk to the entrance':'ללכת לכניסה', 'Stay nearby for 2 minutes':'להישאר בקרבת מקום 2 דקות', 'Say hello':'להגיד שלום',
+  'Move closer to one person':'להתקרב לאדם אחד', 'Make eye contact':'ליצור קשר עין',
+  /* steps — test */
+  'Read the first question':'לקרוא את השאלה הראשונה', 'Start with what I know':'להתחיל ממה שידוע לי', 'Work on the next question':'לעבוד על השאלה הבאה',
+  'Open my material and do one small task':'לפתוח את החומר ולעשות משימה קטנה אחת',
+  'Start answering':'להתחיל לענות', 'Look at the first question':'להסתכל על השאלה הראשונה', 'Write one thing I know':'לכתוב דבר אחד שידוע לי', 'Read it once':'לקרוא אותה פעם אחת',
+  /* steps — performance */
+  'Take my position':'לתפוס את המקום שלי', 'Say my first line':'להגיד את המשפט הראשון שלי', 'Start the first minute':'להתחיל את הדקה הראשונה',
+  'Start':'להתחיל', 'Get into position':'להיכנס לעמדה', 'Prepare to begin':'להתכונן להתחיל', 'Say the first line':'להגיד את המשפט הראשון',
+  'Look at the first line':'להסתכל על המשפט הראשון', 'Get ready to say it':'להתכונן להגיד אותו',
+  /* steps — date */
+  'Ask one genuine question':'לשאול שאלה אמיתית אחת', 'Stay for the first ten minutes':'להישאר עשר הדקות הראשונות',
+  'Stay for the first 5 minutes':'להישאר 5 הדקות הראשונות', 'Stay for the first 2 minutes':'להישאר 2 הדקות הראשונות', 'Stay for the first minute':'להישאר את הדקה הראשונה',
+  'Arrive and stay there for a moment':'להגיע ולהישאר שם רגע', 'Approach':'להתקרב', 'Make eye contact and smile':'ליצור קשר עין ולחייך',
+  /* steps — relationship */
+  'Put the phone down for five minutes':'להניח את הטלפון לחמש דקות', 'Put the phone down for 10 minutes':'להניח את הטלפון ל-10 דקות',
+  'Put the phone down for 5 minutes':'להניח את הטלפון ל-5 דקות', 'Put the phone down for 2 minutes':'להניח את הטלפון ל-2 דקות',
+  'Put the phone down for 1 minute':'להניח את הטלפון לדקה אחת',
+  'Write the message without sending it yet':'לכתוב את ההודעה בלי לשלוח עדיין', 'Do one normal thing I need to do':'לעשות דבר רגיל אחד שצריך לעשות',
+  'Don’t re-read it or send another message — do something else':'לא לקרוא שוב ולא לשלוח עוד הודעה — לעשות משהו אחר',
+  'Don’t send another message right now':'לא לשלוח עוד הודעה עכשיו', 'Wait 10 minutes':'לחכות 10 דקות', 'Write it without sending':'לכתוב בלי לשלוח',
+  /* steps — interview */
+  'Enter the room or the call':'להיכנס לחדר או לשיחה', 'Answer the first question':'לענות על השאלה הראשונה',
+  'Enter or join the interview':'להיכנס או להצטרף לראיון', 'Go to the entrance or join the call':'ללכת לכניסה או להצטרף לשיחה',
+  'Stay ready to enter':'להישאר בהיכון להיכנס', 'Listen to it':'להקשיב לה', 'Say the first sentence':'להגיד את המשפט הראשון',
+  /* steps — flight */
+  'Walk to the gate':'ללכת לשער', 'Board the plane':'לעלות למטוס', 'Sit down and buckle up':'לשבת ולחגור', 'Focus on the next few minutes':'להתמקד בדקות הקרובות',
+  'Board':'לעלות למטוס', 'Stay at the gate':'להישאר בשער', 'Sit and buckle up':'לשבת ולחגור', 'Enter the plane':'להיכנס למטוס', 'Stand in the boarding line':'לעמוד בתור לעלייה',
+  /* steps — alone */
+  'Continue one normal activity':'להמשיך פעילות רגילה אחת', 'Move on without checking again':'להמשיך הלאה בלי לבדוק שוב',
+  'Stay for 5 more minutes':'להישאר עוד 5 דקות', 'Stay for 2 more minutes':'להישאר עוד 2 דקות', 'Stay for 1 more minute':'להישאר עוד דקה אחת',
+  'Continue a normal activity':'להמשיך פעילות רגילה', 'Start it for 2 minutes':'להתחיל אותה ל-2 דקות', 'Begin the activity':'להתחיל את הפעילות',
+  /* steps — health */
+  'Stop checking for the next 10 minutes':'להפסיק לבדוק ל-10 הדקות הבאות', 'Stop checking for the next 5 minutes':'להפסיק לבדוק ל-5 הדקות הבאות',
+  'Stop checking for the next 2 minutes':'להפסיק לבדוק ל-2 הדקות הבאות',
+  'Write down my concern once, then return to what I was doing':'לכתוב את הדאגה פעם אחת, ואז לחזור למה שעשיתי',
+  'Follow the medical plan I already have':'לפעול לפי התוכנית הרפואית שכבר יש לי',
+  'If appropriate, make one appointment instead of searching again':'אם מתאים, לקבוע תור אחד במקום לחפש שוב',
+  'Do one normal activity for the next few minutes':'לעשות פעילות רגילה אחת בדקות הקרובות',
+  'Don’t search it again — go back to a normal activity':'לא לחפש את זה שוב — לחזור לפעילות רגילה',
+  'Return to a normal activity':'לחזור לפעילות רגילה', 'Do it for 2 minutes':'לעשות אותה 2 דקות', 'Start it':'להתחיל אותה',
+  /* steps — conflict */
+  'Start the conversation':'להתחיל את השיחה', 'State clearly what I need to say':'להגיד בבירור את מה שצריך להגיד',
+  'Prepare, and approach them':'להתכונן, ולגשת אליהם', 'Say what I need to say':'להגיד את מה שצריך להגיד',
+  'Say one part of it':'להגיד חלק אחד מזה', 'Write down the first sentence':'לכתוב את המשפט הראשון',
+
+  /* decide / debrief / commit / calm */
+  'That’s a decision — not yet an action.':'זו החלטה — עדיין לא פעולה.', 'What feels right for now?':'מה מרגיש נכון בינתיים?',
+  'Send one honest message.':'לשלוח הודעה אחת כנה.', 'Leave it for now and go back to what you were doing.':'לעזוב את זה בינתיים ולחזור למה שעשית.',
+  'Quick check':'בדיקה מהירה', 'How high is the anxiety now?':'כמה גבוהה החרדה עכשיו?',
+  'Whatever the number says —':'מה שהמספר לא יגיד —', 'taking your step is the real win.':'לעשות את הצעד זה הניצחון האמיתי.',
+  'Your one step':'הצעד האחד שלך',
+  'Now put the phone down and go do it.':'עכשיו להניח את הטלפון וללכת לעשות את זה.',
+  'I’ll ask you later whether you did — that’s the part that counts.':'אשאל אחר כך אם עשית — זה החלק שנחשב.',
+  'Nice work':'עבודה יפה', 'You spotted the loop yourself.':'זיהית את הלופ לבד.',
+  'That skill is yours now — with or without the app.':'המיומנות הזאת שלך עכשיו — עם האפליקציה או בלעדיה.',
+
+  /* safety */
+  'Let’s pause here':'נעצור כאן', 'This sounds bigger than what Anchor is built for.':'זה נשמע גדול יותר ממה ש-Anchor בנוי בשבילו.',
+  'Anchor is a self-help tool — and right now you deserve real, human support. Please reach out:':
+    'Anchor הוא כלי לעזרה עצמית — ועכשיו מגיעה לך תמיכה אמיתית, אנושית. בבקשה לפנות:',
+  'In the US:':'בארה"ב:', 'call or text':'להתקשר או לשלוח הודעה ל-',
+  '— the Suicide & Crisis Lifeline. Free, 24/7, and they’re good at this.':'— קו החירום למניעת התאבדות ומשבר. חינם, 24/7, והם טובים בזה.',
+  'In immediate danger?':'בסכנה מיידית?', 'Call':'להתקשר ל-', 'now.':'עכשיו.',
+  'If you can, tell someone you trust what’s going on — a parent, a friend, a counselor. You don’t have to carry this alone.':
+    'אם אפשר, לספר למישהו קרוב מה קורה — הורה, חבר, יועץ. לא חייבים לשאת את זה לבד.',
+  'back to home':'חזרה למסך הבית',
+
+  /* history */
+  'step ✓':'צעד ✓', 'step ±':'צעד ±', 'step —':'צעד —',
+  'you did the thing anxiety was trying to stop. That’s the number that matters.':'עשית את הדבר שהחרדה ניסתה לעצור. זה המספר שחשוב.',
+  'Nothing here yet. Next time anxiety rises, open Anchor — each time teaches it what helps':'עדיין אין כאן כלום. בפעם הבאה שהחרדה עולה, לפתוח את Anchor — כל פעם מלמדת אותו מה עוזר',
+  'A few more times and I’ll know which path works best for you, where.':'עוד כמה פעמים ואדע איזה מסלול עובד הכי טוב בשבילך, ואיפה.',
+  'Your path will show up here.':'הדרך שלך תופיע כאן.',
+
+  /* about */
+  'About Anchor':'על Anchor',
+  'Anchor is a real-time companion for the moment anxiety starts to rise. You tell it what’s happening; it recognizes the anxiety with you, picks the right path — the fear, the loop, what’s in your control, or one step past avoidance — and always lands on one small real-world action. Then it learns whether you took it.':
+    'Anchor הוא מלווה בזמן אמת לרגע שבו החרדה מתחילה לעלות. מספרים לו מה קורה; הוא מזהה את החרדה יחד איתך, בוחר את המסלול הנכון — הפחד, הלופ, מה שבשליטתך, או צעד אחד מעבר להימנעות — ותמיד מסיים בפעולה אחת קטנה בעולם האמיתי. ואז הוא לומד אם עשית אותה.',
+  'The goal isn’t to make anxiety disappear.':'המטרה היא לא להעלים את החרדה.',
+  'The goal is to stop anxiety from choosing your next move.':'המטרה היא שהחרדה תפסיק לבחור את הצעד הבא שלך.',
+  'What Anchor is not:':'מה Anchor לא:',
+  'it doesn’t diagnose anything and it isn’t a replacement for therapy or professional care.':'הוא לא מאבחן שום דבר והוא לא תחליף לטיפול או לליווי מקצועי.',
+  'If you’re in crisis':'במצב משבר',
+  'or having thoughts of hurting yourself: in the US, call or text':'או עם מחשבות על פגיעה עצמית: בארה"ב, להתקשר או לשלוח הודעה ל-',
+  '(Suicide & Crisis Lifeline), anytime.':'(קו החירום למניעת התאבדות ומשבר), בכל שעה.',
+  'Privacy:':'פרטיות:',
+  'everything stays in this browser, on this device. Nothing is sent anywhere.':'הכול נשאר בדפדפן הזה, על המכשיר הזה. שום דבר לא נשלח לשום מקום.'
+};
+/* strings with numbers or embedded text in them */
+const HE_RULES = [
+  [/^Hey\. (\d+) times now, anxiety didn’t decide for you\.$/, m => 'היי. כבר ' + m[1] + ' פעמים החרדה לא החליטה בשבילך.'],
+  [/^Hey\. You’ve faced this (\d+) times — the tools are becoming yours\.$/, m => 'היי. כבר ' + m[1] + ' פעמים התמודדת עם זה — הכלים נהיים שלך.'],
+  [/^Your new step: (.+)\. I’ll ask you about it later\.$/, m => 'הצעד החדש שלך: ' + T(m[1]) + '. אשאל על זה אחר כך.'],
+  [/^round (\d+) of (\d+)$/, m => 'סבב ' + m[1] + ' מתוך ' + m[2]],
+  [/^Sort each one\. Card (\d+) of (\d+)\.$/, m => 'למיין כל אחד. כרטיס ' + m[1] + ' מתוך ' + m[2] + '.'],
+  [/^(\d+) times?$/, m => m[1] === '1' ? 'פעם אחת' : m[1] + ' פעמים'],
+  [/^(.+) has helped you move forward most, around (.+)\. I’ll lean on it there\.$/, m => T(m[1]) + ' עזר לך להתקדם הכי הרבה, סביב ' + T(m[2]) + '. אשען על זה שם.'],
+  [/^“(.+)”$/, m => '"' + T(m[1]) + '"']
+];
+let HE_LC = null;
+const HE_MISSES = new Set();   /* strings seen without a translation — for checking coverage */
+function T(s){
+  if(LANG !== 'he' || s == null) return s;
+  const str = String(s), t = str.trim();
+  if(!t || /^[\d\s\/:–—→.·±✓%+-]+$/.test(t)) return s;
+  const at = str.indexOf(t), lead = str.slice(0, at), trail = str.slice(at + t.length);
+  let out = HE[t];
+  if(out == null){
+    if(!HE_LC){ HE_LC = {}; Object.keys(HE).forEach(k => { HE_LC[k.toLowerCase()] = HE[k]; }); }
+    out = HE_LC[t.toLowerCase()];
+  }
+  if(out == null){
+    for(const [re, fn] of HE_RULES){ const m = t.match(re); if(m){ out = fn(m); break; } }
+  }
+  if(out == null && t.includes(' · ')) out = t.split(' · ').map(T).join(' · ');
+  if(out == null){ HE_MISSES.add(t); return s; }
+  return lead + out + trail;
+}
+function translateDom(root){
+  if(LANG !== 'he') return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; let n;
+  while((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(node => { if(node.nodeValue.trim()) node.nodeValue = T(node.nodeValue); });
+  root.querySelectorAll('[placeholder],[aria-label]').forEach(el => {
+    if(el.placeholder) el.placeholder = T(el.placeholder);
+    const a = el.getAttribute('aria-label'); if(a) el.setAttribute('aria-label', T(a));
+  });
+}
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'he' ? 'rtl' : 'ltr';
+}
+
 /* ---- CHECK THE STORY: thoughts that are a belief about yourself, not an event ---- */
 const SELF_BELIEFS = ['People don’t like me','I’m weird','I’m not good enough',
   'Everyone notices something wrong with me','I always mess things up'];
 const SELF_BELIEF_RE = /(i’?m|i am|im)\s+(weird|stupid|boring|awkward|broken|too much|not (good )?enough|a failure|unlovable)|people (don’?t|do not) like me|nobody likes me|everyone (notices|thinks|can tell)|i always (mess|ruin|screw|fail)|they (all )?think i’?m|there'?s something wrong with me/i;
-function isSelfBelief(t){ return !!t && SELF_BELIEF_RE.test(t); }
-function beliefKey(t){ return String(t).toLowerCase().replace(/[^a-z’' ]/g,'').replace(/\s+/g,' ').trim(); }
+const SELF_BELIEF_RE_HE = /(אני (מוזר|מוזרה|טיפש|טיפשה|משעמם|משעממת|מביך|מביכה|שבור|שבורה|יותר מדי|לא מספיק|כישלון|לא ראוי|לא ראויה|לא שווה)|משהו בי מוזר|אנשים לא אוהבים אותי|אף אחד לא אוהב אותי|כולם (שמים לב|חושבים|רואים)|תמיד (אני )?(מקלקל|מקלקלת|הורס|הורסת|נכשל|נכשלת)|הכול מתקלקל בגללי|משהו לא בסדר (איתי|אצלי|בי))/;
+function isSelfBelief(t){ return !!t && (SELF_BELIEF_RE.test(t) || SELF_BELIEF_RE_HE.test(t)); }
+function beliefKey(t){ return String(t).toLowerCase().replace(/[^a-z\u0590-\u05FF’' ]/g,'').replace(/\s+/g,' ').trim(); }
 function seenBelief(t){ return beliefs[beliefKey(t)] || null; }
 function noteBelief(t, checked){
   const k = beliefKey(t);
@@ -470,15 +924,30 @@ const TEXT_MAP = [
   ['alone',        /\b(alone|by myself|lonely|empty house|home alone|on my own)\b/i],
   ['social',       /\b(part(y|ies)|friends?|people|social|school|class|group|hang(ing)?( ?out)?|meet(ing)? new)\b/i]
 ];
+/* Hebrew routing keywords (no \b — Hebrew prefixes ב/ל/ה/ו/מ/ש attach to the word) */
+const TEXT_MAP_HE = {
+  health:       /רופא|בית חולים|רפואי|תסמין|סימפטום|חולה|מחלה|אבחנה|מרפאה|ניתוח|בדיקה|סריקה|ביופסיה|קופת חולים|מיון|דפיקות לב|דופק|כאב בחזה|סחרחורת|קוצר נשימה|תוצאות/,
+  test:         /מבחן|בחינה|בוחן|בגרות|ציון|ללמוד|לימודים|מטלה|עבודה להגשה/,
+  interview:    /ראיון|גיוס|קורות חיים|מועמדות|משרה|עבודה/,
+  performance:  /הצגה|מצגת|נאום|להציג|הופעה|במה|אודישן|רסיטל|תחרות|הרצאה|משחק/,
+  flight:       /לטוס|טיסה|מטוס|שדה תעופה|שדה התעופה|טלטלות|נסיעה|טיול|נמל תעופה/,
+  relationship: /פרידה|נפרד|אקס|נעלם|נעלמה|לא עונה|לא ענה|לא ענתה|תשובה|הודעה|הודעות|ראה ולא|ראתה ולא/,
+  date:         /דייט|קראש|חבר שלי|חברה שלי|בן זוג|בת זוג|זוגיות|מישהו שאני|מישהי שאני/,
+  conflict:     /ריב|רבתי|רבנו|ויכוח|להתווכח|עימות|קונפליקט|כועס|כועסת|צועק|צועקת|בוס|מנהל/,
+  alone:        /לבד|בודד|בודדה|בית ריק|לבדי|בעצמי/,
+  social:       /מסיבה|חברים|אנשים|חברתי|בית ספר|כיתה|קבוצה|בילוי|להכיר|פגישה/
+};
 function mapText(t){
-  for(const [k, re] of TEXT_MAP){ if(re.test(t)) return k; }
+  for(const [k, re] of TEXT_MAP){ if(re.test(t) || (TEXT_MAP_HE[k] && TEXT_MAP_HE[k].test(t))) return k; }
   return 'other';
 }
 
 /* safety — free-text content that self-help must not handle */
 const SAFETY_RE = /(kill (myself|me)|suicid\w*|self.?harm|hurt(ing)? myself|cut(ting)? myself|end my life|end it all|don'?t want to (live|be alive|exist)|better off dead|want to die|wanna die|no reason to live|overdose)/i;
+/* Hebrew triggers — same set as the English one, drafted for the product owner's review */
+const SAFETY_RE_HE = /(להתאבד|התאבדות|אובדני|לפגוע בעצמי|לפגוע בעצמך|לחתוך את עצמי|לסיים את החיים|לגמור עם החיים|לגמור עם הכל|לגמור עם הכול|לא רוצה לחיות|לא רוצה להיות בחיים|לא רוצה להתקיים|רוצה למות|בא לי למות|עדיף שאמות|עדיף למות|אין טעם לחיות|מנת יתר)/;
 function safetyCheck(text){
-  if(text && SAFETY_RE.test(text)){ go('safety'); return true; }
+  if(text && (SAFETY_RE.test(text) || SAFETY_RE_HE.test(text))){ go('safety'); return true; }
   return false;
 }
 
@@ -643,7 +1112,7 @@ function bindSlider(id){
   if(!el) return;
   el.addEventListener('input', () => {
     document.getElementById(id + '-num').textContent = el.value;
-    document.getElementById(id + '-label').textContent = intensityWord(+el.value);
+    document.getElementById(id + '-label').textContent = T(intensityWord(+el.value));
   });
 }
 function readInput(id){
@@ -740,13 +1209,28 @@ function smallerStep(action, sit){
       .replace(/\bfor the first 1 minute\b/,'for the first minute');
     return null;
   }
+  /* a step the user typed in Hebrew: same rule, fewer minutes only */
+  const mh = action.match(/(\d+)\s+דקות/);
+  if(mh){
+    const cur = +mh[1];
+    const next = cur > 10 ? 10 : cur > 5 ? 5 : cur > 2 ? 2 : cur > 1 ? 1 : 0;
+    if(next === 1) return /ל-?\d+\s+דקות/.test(action)
+      ? action.replace(/ל-?\d+\s+דקות/, 'לדקה אחת')
+      : action.replace(mh[0], 'דקה אחת');
+    if(next) return action.replace(mh[0], next + ' דקות');
+    return null;
+  }
   return null;
 }
 
 /* ============ screens ============ */
 const SCREENS = {};
 
-SCREENS.welcome = () => `
+function langRow(){
+  return '<div class="lang-row"><button data-act="toggleLang" lang="' + (LANG === 'he' ? 'en' : 'he') + '">' +
+    (LANG === 'he' ? 'English' : 'עברית') + '</button></div>';
+}
+SCREENS.welcome = () => langRow() + `
   <div class="grow"></div>
   <div class="eyebrow">Anchor</div>
   <h1>For the moment anxiety starts to rise.</h1>
@@ -818,6 +1302,7 @@ SCREENS.home = () => {
     <button data-act="goProfile">My starting point</button>
     <button data-act="goHistory">My path</button>
     <button data-act="goAbout">About &amp; safety</button>
+    <button data-act="toggleLang" lang="${LANG === 'he' ? 'en' : 'he'}">${LANG === 'he' ? 'English' : 'עברית'}</button>
   </div>`;
 };
 
@@ -995,24 +1480,24 @@ function runBreathing(){
   const CYCLES = 5, IN = 4000, OUT = 6000;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t = 900;
-  S.breathTimers.push(setTimeout(() => { phase.textContent = 'Ready…'; }, 0));
+  S.breathTimers.push(setTimeout(() => { phase.textContent = T('Ready…'); }, 0));
   for(let c = 0; c < CYCLES; c++){
     S.breathTimers.push(setTimeout(() => {
-      phase.textContent = 'Breathe in through your nose';
-      count.textContent = 'round ' + (c + 1) + ' of ' + CYCLES;
+      phase.textContent = T('Breathe in through your nose');
+      count.textContent = T('round ' + (c + 1) + ' of ' + CYCLES);
       if(!reduced){ circle.style.transition = 'transform ' + IN + 'ms cubic-bezier(.4,0,.4,1)'; circle.style.transform = 'scale(1.18)'; }
       else { circle.style.opacity = '1'; }
     }, t));
     t += IN;
     S.breathTimers.push(setTimeout(() => {
-      phase.textContent = 'Slowly out through your mouth';
+      phase.textContent = T('Slowly out through your mouth');
       if(!reduced){ circle.style.transition = 'transform ' + OUT + 'ms cubic-bezier(.45,0,.55,1)'; circle.style.transform = 'scale(.72)'; }
       else { circle.style.opacity = '.55'; }
     }, t));
     t += OUT;
   }
   S.breathTimers.push(setTimeout(() => {
-    phase.textContent = 'Well done.';
+    phase.textContent = T('Well done.');
     count.textContent = '';
     const done = document.getElementById('bdone'), skip = document.getElementById('bskip');
     if(done) done.hidden = false;
@@ -1021,6 +1506,8 @@ function runBreathing(){
 }
 
 /* FEAR — look at it straight */
+const COPES = ['Ask for help','Take a break, then try again','Apologize once and move on',
+  'Laugh it off','Talk to someone I trust','Try a different way'];
 TOOL_VIEWS.fear = () => {
   const st = S.tool.step, d = S.tool.data, p = pack();
   const head = toolHeader();
@@ -1035,9 +1522,7 @@ TOOL_VIEWS.fear = () => {
   if(st === 1){
     return head + '<h2>If that actually happened — what could you do next?</h2>' +
       '<p class="sub">Not “it won’t happen.” If it did — how would you handle the next moment?</p>' +
-      chips(['Ask for help','Take a break, then try again','Apologize once and move on',
-        'Laugh it off','Talk to someone I trust','Try a different way'],
-        d.copes || [], 'copePick') +
+      chips(COPES, d.copes || [], 'copePick') +
       '<input type="text" id="cope-input" placeholder="…or your own way" autocomplete="off">' +
       '<div class="grow"></div><div class="spacer"></div>' +
       '<button class="btn btn-primary" data-act="fearNext">Continue</button>';
@@ -1109,6 +1594,7 @@ TOOL_VIEWS.story = () => {
   if(st === 0){
     const picks = SELF_BELIEFS.slice();
     if(S.sess.fear && isSelfBelief(S.sess.fear) && !picks.includes(S.sess.fear)) picks.unshift(S.sess.fear);
+    d.picks = picks;
     return head + '<h2>Which thought about yourself is loudest?</h2>' +
       '<p class="sub">The one that keeps showing up — not what happened, but what it says about you.</p>' +
       chips(picks, d.belief ? [d.belief] : [], 'beliefPick') +
@@ -1206,13 +1692,14 @@ TOOL_VIEWS.control = () => {
 };
 
 /* AVOID — one step forward */
+function wantOpts(){ return [pack().want, 'I’m honestly not sure']; }
 TOOL_VIEWS.avoid = () => {
   const st = S.tool.step, d = S.tool.data, p = pack();
   const head = toolHeader();
   if(st === 0){
     return head + '<h2>If anxiety wasn’t making this decision for you — what would you want to do?</h2>' +
       '<p class="sub">Not what’s easiest. What you’d actually want.</p>' +
-      chips([p.want, 'I’m honestly not sure'], d.want ? [d.want] : [], 'wantPick') +
+      chips(wantOpts(), d.want ? [d.want] : [], 'wantPick') +
       '<input type="text" id="want-input" placeholder="…or in your words" autocomplete="off">' +
       '<div class="grow"></div><div class="spacer"></div>' +
       '<button class="btn btn-primary" data-act="avoidNext">Continue</button>';
@@ -1239,6 +1726,7 @@ TOOL_VIEWS.action = () => {
   const win = sessions.find(s => s.situation === S.sess.situation && s.stepDone === 'yes' &&
     s.action && wasLoop(s) === inLoop);
   if(win) opts = [win.action].concat(opts.filter(o => o !== win.action));
+  d.opts = opts;
   return head + '<h2>What’s one small thing you can do now — that’s in your control?</h2>' +
     (win ? '<p class="sub">The first one worked for you before.</p>' : '') +
     chips(opts, d.action ? [d.action] : [], 'actionPick') +
@@ -1257,8 +1745,8 @@ SCREENS.decide = () => topbar() +
   ).join('') + '</div><div class="grow"></div>';
 
 function concreteFor(half){
-  if(/reach|text|messag|call|send|talk|tell/i.test(half)) return 'Send one honest message.';
-  if(/rest|leave|wait|let it|sit|drop|nothing|space/i.test(half)) return 'Leave it for now and go back to what you were doing.';
+  if(/reach|text|messag|call|send|talk|tell/i.test(half) || /לכתוב|להתקשר|לשלוח|לדבר|להגיד|לספר|הודעה/.test(half)) return 'Send one honest message.';
+  if(/rest|leave|wait|let it|sit|drop|nothing|space/i.test(half) || /לחכות|לעזוב|להניח|לוותר|כלום|מרחב|לנוח|לשחרר/.test(half)) return 'Leave it for now and go back to what you were doing.';
   const t = half.trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
@@ -1395,6 +1883,7 @@ function go(screen){
   clearBreath();
   S.screen = screen;
   app.innerHTML = '<div class="screen">' + SCREENS[screen]() + '</div>';
+  translateDom(app);
   if(screen === 'intensity') bindSlider('intensity');
   if(screen === 'debrief') bindSlider('after');
   if(screen === 'tool' && S.tool.name === 'body') runBreathing();
@@ -1408,6 +1897,11 @@ const ACTS = {
   goProfile(){ go('profile'); },
   goHistory(){ go('history'); },
   goAbout(){ go('about'); },
+  toggleLang(){
+    LANG = LANG === 'he' ? 'en' : 'he';
+    meta.lang = LANG; store.set('anchor.meta', meta);
+    applyLang(); go(S.screen);
+  },
   startOb(){ startOb(); },
   skipOb(){ meta.onboarded2 = true; store.set('anchor.meta', meta); go('home'); },
   exitSession(){ go('home'); },
@@ -1512,15 +2006,15 @@ const ACTS = {
     if(b) b.disabled = true;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     S.breathTimers.push(setTimeout(() => {
-      p.textContent = 'In through your nose…';
+      p.textContent = T('In through your nose…');
       if(!reduced){ c.style.transition = 'transform 4000ms cubic-bezier(.4,0,.4,1)'; c.style.transform = 'scale(1.2)'; }
     }, 100));
     S.breathTimers.push(setTimeout(() => {
-      p.textContent = 'Slowly out through your mouth…';
+      p.textContent = T('Slowly out through your mouth…');
       if(!reduced){ c.style.transition = 'transform 6000ms cubic-bezier(.45,0,.55,1)'; c.style.transform = 'scale(1)'; }
     }, 4100));
     S.breathTimers.push(setTimeout(() => {
-      p.textContent = 'Good.';
+      p.textContent = T('Good.');
       if(b) b.disabled = false;
     }, 10300));
   },
@@ -1566,14 +2060,16 @@ const ACTS = {
   },
 
   /* fear */
+  /* chips store the source (English) option, not the on-screen text, so the learning
+     logic and the step ladders keep matching when the UI is in Hebrew */
   fearPick(val, el){
     document.querySelectorAll('[data-act=fearPick]').forEach(c => c.classList.remove('on'));
     el.classList.add('on');
-    S.tool.data.fear = el.textContent.replace(/^✓ /,'');
+    S.tool.data.fear = pack().fears[+val];
   },
   copePick(val, el){
     const d = S.tool.data; d.copes = d.copes || [];
-    const t = el.textContent.replace(/^✓ /,'');
+    const t = COPES[+val];
     const i = d.copes.indexOf(t);
     if(i >= 0) d.copes.splice(i,1); else d.copes.push(t);
     el.classList.toggle('on');
@@ -1599,7 +2095,7 @@ const ACTS = {
   beliefPick(val, el){
     document.querySelectorAll('[data-act=beliefPick]').forEach(c => c.classList.remove('on'));
     el.classList.add('on');
-    S.tool.data.belief = el.textContent.replace(/^✓ /,'');
+    S.tool.data.belief = (S.tool.data.picks || SELF_BELIEFS)[+val];
   },
   storyNext(){
     const d = S.tool.data;
@@ -1702,7 +2198,7 @@ const ACTS = {
   wantPick(val, el){
     document.querySelectorAll('[data-act=wantPick]').forEach(c => c.classList.remove('on'));
     el.classList.add('on');
-    S.tool.data.want = el.textContent.replace(/^✓ /,'');
+    S.tool.data.want = wantOpts()[+val];
   },
   avoidNext(){
     const typed = readInput('want-input');
@@ -1716,15 +2212,15 @@ const ACTS = {
   actionPick(val, el){
     document.querySelectorAll('[data-act=actionPick]').forEach(c => c.classList.remove('on'));
     el.classList.add('on');
-    S.tool.data.action = el.textContent.replace(/^✓ /,'');
+    S.tool.data.action = (S.tool.data.opts || [])[+val];
   },
   actionChosen(){
     const typed = readInput('action-input');
     if(safetyCheck(typed)) return;
     const a = typed || S.tool.data.action;
     if(!a) return;
-    if(/^whether\b/i.test(a) || /\s+or\s+/i.test(a)){
-      const halves = a.replace(/^whether\s+/i,'').split(/\s+or\s+/i).map(h => h.trim()).filter(Boolean).slice(0,3);
+    if(/^(whether|האם)\b/i.test(a) || /\s+(or|או)\s+/i.test(a)){
+      const halves = a.replace(/^(whether|האם)\s+/i,'').split(/\s+(?:or|או)\s+/i).map(h => h.trim()).filter(Boolean).slice(0,3);
       if(halves.length >= 2){
         S.decide = { halves };
         go('decide');
@@ -1752,7 +2248,8 @@ const ACTS = {
   eraseYes(){
     ['anchor.profile2','anchor.sessions2','anchor.pathScores','anchor.pending','anchor.beliefs',
      'anchor.profile','anchor.sessions','anchor.toolScores','anchor.meta'].forEach(store.del);
-    profile = null; sessions = []; scores = {}; meta = {}; pending = null; beliefs = {};
+    profile = null; sessions = []; scores = {}; meta = { lang: LANG }; pending = null; beliefs = {};
+    store.set('anchor.meta', meta);   /* language is a device preference, not personal data */
     S = { screen:'welcome', ob:null, sess:null, tool:null, pendingSit:null, pendingNote:null,
       pendingIntensity:6, decide:null, lastStep:null, loopEntry:false, breathTimers:[] };
     go('welcome');
@@ -1766,6 +2263,7 @@ app.addEventListener('click', e => {
   if(fn) fn(el.dataset.val, el);
 });
 
+applyLang();
 go(S.screen);
 </script>
 

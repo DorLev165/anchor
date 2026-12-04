@@ -22,6 +22,17 @@ Key internals (`index.html`):
   A loop about health must not be offered social actions; entry points that don't ask the
   situation (JUST HELP ME NOW) use the generic pack rather than guessing one.
 
+- **Hebrew**: `LANG` / `HE` / `T()` / `translateDom()`. English stays the source of truth; `HE` is a
+  dictionary keyed by the exact English string (plus `HE_RULES` for strings with numbers), applied
+  text-node by text-node in `go()`. Stored data stays English — chip handlers store the source option
+  by index, never `textContent`. A missing entry just shows English (`HE_MISSES` collects them in the
+  console). Hebrew copy is gender-neutral by construction (2nd-person past, infinitives, 1st-person
+  future) and is a **draft until she reviews it**. Hebrew-aware logic: `SAFETY_RE_HE`, `SELF_BELIEF_RE_HE`,
+  `TEXT_MAP_HE`, Hebrew "או" split in `actionChosen`, Hebrew minutes in `smallerStep`. RTL comes from
+  `dir=rtl` + logical CSS properties. `anchor.meta.lang` persists the choice; default follows the browser.
+  `node review/build-he.mjs` regenerates `review/he.html` (English ↔ Hebrew side by side) — run it
+  whenever `HE` changes.
+
 `review/index.html` is the public content-review page (every situation × mechanism with verbatim
 copy, pools, ladders, shared screens, and a reassurance/avoidance/checking scan) at
 https://dorlev165.github.io/anchor/review/ — regenerate it whenever route copy changes.
